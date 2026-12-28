@@ -10,17 +10,17 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.22;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x060609);
-scene.fog = new THREE.FogExp2(0x080709, 0.068);
+scene.background = new THREE.Color(0x050609);
+scene.fog = new THREE.FogExp2(0x070709, 0.055);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 80);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 110);
 scene.add(camera);
 
 // Headlamp attached to camera (F toggles!)
-const headlamp = new THREE.SpotLight(0xfff1d6, 22, 18, Math.PI / 5.2, 0.55, 1.3);
+const headlamp = new THREE.SpotLight(0xfff1d6, 26, 20, Math.PI / 5.0, 0.52, 1.25);
 headlamp.position.set(0, 0, 0);
 const headlampTarget = new THREE.Object3D();
 headlampTarget.position.set(0, -0.05, -6);
@@ -29,37 +29,34 @@ camera.add(headlampTarget);
 headlamp.target = headlampTarget;
 let headlampOn = true;
 
-// Right-hand held item holder (always bottom-right corner!)
+// Right-hand held item holder (bottom-right corner!)
 const handGroup = new THREE.Group();
 handGroup.position.set(0.36, -0.28, -0.58);
 camera.add(handGroup);
 
-// Build multi-floor world
-let world = buildWorld(scene);
-
 // =========================================================================
-// Game State
+// Game State & UI Refs
 // =========================================================================
-const STATE = { LOBBY: 'lobby', PLAY: 'play', PAUSE: 'pause', KEYPAD: 'keypad', CHIT: 'chit', END: 'end' };
-let mode = STATE.LOBBY;
+const STATE = { LOADING: 'loading', LOBBY: 'lobby', PLAY: 'play', PAUSE: 'pause', KEYPAD: 'keypad', CHIT: 'chit', END: 'end' };
+let mode = STATE.LOADING;
 let difficulty = 'normal';
 let night = 1;
 const maxNights = 5;
+let world = null;
 
 const player = {
-  pos: new THREE.Vector3(5.0, world.Y2 + 1.55, 2.2),
-  yaw: Math.PI * 0.65,
+  pos: new THREE.Vector3(-2.8, -2.69 + 1.55, 1.0),
+  yaw: -Math.PI / 2,
   pitch: 0,
   height: 1.55,
-  radius: 0.36,
-  hiding: null,
   heldItem: null,
   inventory: new Set(),
   stepTimer: 0,
+  hiding: false,
 };
 
 const grannyAI = {
-  pos: new THREE.Vector3(-3.2, 0.0, 2.2),
+  pos: new THREE.Vector3(2.8, -2.69, 0.8),
   wpIndex: 0,
   alertPos: null,
   alertTimer: 0,
@@ -71,8 +68,11 @@ let activeLocker = null;
 let keypadInput = '';
 let toastTimer = 0;
 
-// UI refs
 const elLobby = document.getElementById('lobby');
+const elLoadBar = document.getElementById('load-bar');
+const elLoadText = document.getElementById('load-text');
+const elLoadWrap = document.getElementById('load-wrap');
+const elPlayBtn = document.getElementById('btn-play');
 const elHud = document.getElementById('hud');
 const elNight = document.getElementById('hud-night');
 const elLoc = document.getElementById('hud-location');
@@ -93,7 +93,7 @@ const elEnd = document.getElementById('end-modal');
 const elEndTitle = document.getElementById('end-title');
 const elEndDesc = document.getElementById('end-desc');
 
-function showToast(msg, dur = 2.6) {
+function showToast(msg, dur = 2.8) {
   elToast.textContent = msg;
   elToast.classList.remove('hidden');
   toastTimer = dur;
@@ -101,7 +101,7 @@ function showToast(msg, dur = 2.6) {
 
 function setMode(next) {
   mode = next;
-  elLobby.classList.toggle('hidden', next !== STATE.LOBBY);
+  elLobby.classList.toggle('hidden', next !== STATE.LOBBY && next !== STATE.LOADING);
   elHud.classList.toggle('hidden', next !== STATE.PLAY);
   elPause.classList.toggle('hidden', next !== STATE.PAUSE);
   elKeypad.classList.toggle('hidden', next !== STATE.KEYPAD);
@@ -118,15 +118,15 @@ function setMode(next) {
 function updateHandVisual() {
   while (handGroup.children.length > 0) handGroup.remove(handGroup.children[0]);
   if (player.heldItem) {
-    const m = new THREE.Mesh(
+    handGroup.add(new THREE.Mesh(
       new THREE.BoxGeometry(0.16, 0.11, 0.24),
-      new THREE.MeshStandardMaterial({ color: player.heldItem.color, roughness: 0.35, metalness: 0.65 })
-    );
-    handGroup.add(m);
+      new THREE.MeshStandardMaterial({ color: player.heldItem.color, roughness: 0.35, metalness: 0.68 })
+    ));
   }
 }
 
 function alertGranny(pos, duration = 7) {
+  if (!world) return;
   const hearMult = difficulty === 'hard' ? 1.5 : difficulty === 'easy' ? 0.65 : 1.0;
   if (grannyAI.pos.distanceTo(pos) <= 13 * hearMult) {
     grannyAI.alertPos = pos.clone();
@@ -134,33 +134,30 @@ function alertGranny(pos, duration = 7) {
   }
 }
 
-function startNewRun() {
+function resetPositionsForNight() {
+  // Spawn right inside the REAL unified Coal Mine basement facing the COAL MINE portal & minecart!
+  player.pos.set(-2.9, world.YB + 1.55, 0.85);
+  player.yaw = -Math.PI / 2;
+  player.pitch = 0;
+  player.hiding = false;
+  elHiding.classList.add('hidden');
+  grannyAI.pos.set(2.5, 0.6, 1.5);
+  grannyAI.chasing = false;
+  grannyAI.alertPos = null;
+  grannyAI.alertTimer = 0;
+}
+
+function startRun() {
+  if (!world) return;
   audio.unlock();
   night = 1;
   player.inventory.clear();
   player.heldItem = null;
-  player.hiding = null;
   updateHandVisual();
-  // Reset scene cleanly
-  while (scene.children.length > 0) scene.remove(scene.children[0]);
-  scene.add(camera);
-  world = buildWorld(scene);
   resetPositionsForNight();
   elNight.textContent = `NIGHT ${night}`;
   setMode(STATE.PLAY);
-  showToast('Find escape items & explore the Coal Mine below');
-}
-
-function resetPositionsForNight() {
-  player.pos.set(5.0, world.Y2 + 1.55, 2.2);
-  player.yaw = Math.PI * 0.65;
-  player.pitch = 0;
-  player.hiding = null;
-  elHiding.classList.add('hidden');
-  grannyAI.pos.set(-3.2, 0.0, 2.2);
-  grannyAI.chasing = false;
-  grannyAI.alertPos = null;
-  grannyAI.alertTimer = 0;
+  showToast('Welcome to the Coal Mine — explore up the stairs to the 20-Locker Safe Room!');
 }
 
 // =========================================================================
@@ -181,7 +178,13 @@ window.addEventListener('keydown', (e) => {
     } else if (e.code === 'KeyG') {
       dropHeldItem();
     } else if (e.code === 'KeyQ') {
-      toggleHide();
+      player.hiding = !player.hiding;
+      if (player.hiding) {
+        headlampOn = false;
+        headlamp.visible = false;
+      }
+      elHiding.classList.toggle('hidden', !player.hiding);
+      audio.playDoor();
     } else if (e.code === 'Escape') {
       setMode(STATE.PAUSE);
     }
@@ -201,9 +204,8 @@ window.addEventListener('keyup', (e) => keys.delete(e.code));
 
 document.addEventListener('mousemove', (e) => {
   if (mode !== STATE.PLAY || document.pointerLockElement !== canvas) return;
-  const sens = 0.0022;
-  player.yaw -= e.movementX * sens;
-  player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - e.movementY * sens));
+  player.yaw -= e.movementX * 0.0022;
+  player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - e.movementY * 0.0022));
 });
 
 canvas.addEventListener('click', () => {
@@ -219,7 +221,6 @@ document.addEventListener('pointerlockchange', () => {
   }
 });
 
-// Lobby buttons
 document.querySelectorAll('.diff-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.diff-btn').forEach((b) => b.classList.remove('active'));
@@ -227,35 +228,25 @@ document.querySelectorAll('.diff-btn').forEach((btn) => {
     difficulty = btn.dataset.diff;
   });
 });
-document.getElementById('btn-play').addEventListener('click', startNewRun);
+elPlayBtn.addEventListener('click', startRun);
 document.getElementById('btn-lobby-controls').addEventListener('click', () => setMode(STATE.PAUSE));
-document.getElementById('btn-resume').addEventListener('click', () => {
-  if (night >= 1 && !elLobby.classList.contains('was-started')) {
-    setMode(STATE.PLAY);
-  } else {
-    setMode(STATE.PLAY);
-  }
-});
-document.getElementById('btn-restart').addEventListener('click', startNewRun);
+document.getElementById('btn-resume').addEventListener('click', () => setMode(world ? STATE.PLAY : STATE.LOBBY));
+document.getElementById('btn-restart').addEventListener('click', startRun);
 document.getElementById('btn-to-lobby').addEventListener('click', () => setMode(STATE.LOBBY));
-document.getElementById('btn-end-retry').addEventListener('click', startNewRun);
+document.getElementById('btn-end-retry').addEventListener('click', startRun);
 document.getElementById('btn-end-lobby').addEventListener('click', () => setMode(STATE.LOBBY));
 document.getElementById('chit-close').addEventListener('click', () => setMode(STATE.PLAY));
 
-// =========================================================================
 // Safe Room Clickable Mouse Dial Pad (CLEAR / ENTER)
-// =========================================================================
 function refreshKeypadUI() {
   elKpLcd.textContent = keypadInput.padEnd(5, '_');
 }
-
 function kpDigit(d) {
   if (keypadInput.length >= 5) return;
   keypadInput += d;
   audio.playKeyBeep(null);
   refreshKeypadUI();
 }
-
 function kpClear() {
   keypadInput = '';
   elKpRed.classList.add('on');
@@ -263,7 +254,6 @@ function kpClear() {
   audio.playClick();
   refreshKeypadUI();
 }
-
 function kpEnter() {
   if (!activeLocker) return;
   if (keypadInput === activeLocker.code) {
@@ -284,7 +274,7 @@ function kpEnter() {
         activeLocker.label = `Locker #${String(activeLocker.num).padStart(2, '0')} (Empty)`;
       }
       setMode(STATE.PLAY);
-    }, 380);
+    }, 360);
   } else {
     elKpRed.classList.add('on');
     elKpGreen.classList.remove('on');
@@ -294,7 +284,6 @@ function kpEnter() {
     showToast('Wrong 5-digit code!', 2.0);
   }
 }
-
 document.querySelectorAll('.kp-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const val = btn.dataset.key;
@@ -306,12 +295,16 @@ document.querySelectorAll('.kp-btn').forEach((btn) => {
 document.getElementById('kp-close').addEventListener('click', () => setMode(STATE.PLAY));
 
 // =========================================================================
-// Raycast Interaction, Items & Hiding
+// Raycast Interaction & Real Mesh Floor/Wall Queries
 // =========================================================================
 const raycaster = new THREE.Raycaster();
-raycaster.far = 3.2;
+const downRay = new THREE.Raycaster();
+const wallRay = new THREE.Raycaster();
+const DOWN = new THREE.Vector3(0, -1, 0);
 
 function getLookTarget() {
+  if (!world) return null;
+  raycaster.far = 3.2;
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const meshes = world.interactables.filter((i) => i.mesh.visible).map((i) => i.mesh);
   const hits = raycaster.intersectObjects(meshes, true);
@@ -329,17 +322,13 @@ function tryInteract() {
   if (player.hiding) return;
   const target = getLookTarget();
   if (!target) return;
-
   if (target.type === 'chit') {
     audio.playPickup();
     elChitLocker.textContent = `LOCKER #${String(target.num).padStart(2, '0')}`;
     elChitCode.textContent = target.code;
     setMode(STATE.CHIT);
   } else if (target.type === 'locker') {
-    if (target.unlocked) {
-      showToast('This locker is already open.');
-      return;
-    }
+    if (target.unlocked) { showToast('Already opened.'); return; }
     activeLocker = target;
     keypadInput = '';
     elKpTitle.textContent = `LOCKER #${String(target.num).padStart(2, '0')}`;
@@ -349,10 +338,7 @@ function tryInteract() {
     audio.playClick();
     setMode(STATE.KEYPAD);
   } else if (target.type === 'item') {
-    if (player.heldItem) {
-      showToast('Drop your current item first [G]');
-      return;
-    }
+    if (player.heldItem) { showToast('Drop current item first [G]'); return; }
     player.heldItem = target;
     player.inventory.add(target.id);
     target.mesh.visible = false;
@@ -363,7 +349,7 @@ function tryInteract() {
     if (player.inventory.has('bolt_cutters') && player.inventory.has('master_key')) {
       audio.playWin();
       elEndTitle.textContent = 'YOU ESCAPED!';
-      elEndDesc.textContent = 'You unlocked the Main Exit Door and escaped the farm alive.';
+      elEndDesc.textContent = 'You escaped through the Main Exit Door!';
       setMode(STATE.END);
     } else {
       audio.playDoor();
@@ -373,7 +359,7 @@ function tryInteract() {
     if (player.inventory.has('fuse') && player.inventory.has('mine_key')) {
       audio.playWin();
       elEndTitle.textContent = 'YOU ESCAPED!';
-      elEndDesc.textContent = 'You powered the Coal Mine grate and escaped through the underground tunnel!';
+      elEndDesc.textContent = 'You escaped through the Coal Mine Tunnel!';
       setMode(STATE.END);
     } else {
       audio.playDoor();
@@ -396,52 +382,19 @@ function dropHeldItem() {
   showToast('Item dropped — Granny heard that!');
 }
 
-function toggleHide() {
-  if (player.hiding) {
-    player.hiding = null;
-    elHiding.classList.add('hidden');
-    audio.playDoor();
-    return;
-  }
-  const target = getLookTarget();
-  if (target && target.type === 'hide') {
-    player.hiding = target;
-    headlampOn = false;
-    headlamp.visible = false;
-    elHiding.classList.remove('hidden');
-    audio.playDoor();
-  }
+function sampleFloorY(x, curFeetY, z) {
+  downRay.set(new THREE.Vector3(x, curFeetY + 0.85, z), DOWN);
+  downRay.far = 2.6;
+  const hits = downRay.intersectObjects(world.walkableMeshes, false);
+  if (hits.length > 0) return hits[0].point.y;
+  return curFeetY;
 }
 
-// =========================================================================
-// Physics, Collisions & Main Loop
-// =========================================================================
-function collidesAt(nx, ny, nz) {
-  const r = player.radius;
-  const feet = ny - player.height + 0.12;
-  const head = ny + 0.1;
-  for (const c of world.colliders) {
-    if (
-      nx + r > c.minX && nx - r < c.maxX &&
-      nz + r > c.minZ && nz - r < c.maxZ &&
-      head > c.minY && feet < c.maxY
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function resolveFloorY(x, curFeetY, z) {
-  let best = -999;
-  for (const c of world.colliders) {
-    if (x >= c.minX - 0.18 && x <= c.maxX + 0.18 && z >= c.minZ - 0.18 && z <= c.maxZ + 0.18) {
-      if (c.maxY <= curFeetY + 0.55 && c.maxY > best) {
-        best = c.maxY;
-      }
-    }
-  }
-  return best === -999 ? curFeetY : best;
+function canMove(fromPos, dir, dist) {
+  wallRay.set(new THREE.Vector3(fromPos.x, fromPos.y - 0.55, fromPos.z), dir);
+  wallRay.far = dist + 0.36;
+  const hits = wallRay.intersectObjects(world.wallMeshes, false);
+  return hits.length === 0;
 }
 
 function handleCaught() {
@@ -460,121 +413,112 @@ function handleCaught() {
   }
 }
 
+// =========================================================================
+// Main Loop + Real Asset Boot
+// =========================================================================
 const clock = new THREE.Clock();
 let lobbyAngle = 0;
 
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-
-  // Subtle amber mine light flicker
   const t = performance.now() * 0.004;
-  for (const fl of world.flickerLights) {
-    fl.light.intensity = fl.base * (0.88 + 0.12 * Math.sin(t + fl.phase) * Math.cos(t * 2.3));
-  }
 
-  // Live cinematic Coal Mine backdrop camera in Lobby!
-  if (mode === STATE.LOBBY) {
-    lobbyAngle += dt * 0.18;
-    camera.position.set(-2.5 + Math.sin(lobbyAngle) * 1.1, world.YB + 1.55, 1.4 + Math.cos(lobbyAngle) * 0.7);
-    camera.lookAt(6.5, world.YB + 1.35, 0);
-    renderer.render(scene, camera);
-    return;
-  }
-
-  if (mode === STATE.PLAY) {
-    if (toastTimer > 0) {
-      toastTimer -= dt;
-      if (toastTimer <= 0) elToast.classList.add('hidden');
+  if (world) {
+    for (const fl of world.flickerLights) {
+      fl.light.intensity = fl.base * (0.9 + 0.1 * Math.sin(t + fl.phase) * Math.cos(t * 2.1));
     }
 
-    // Player Movement
-    if (!player.hiding) {
-      const fwd = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
-      const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
-      const move = new THREE.Vector3();
-      if (keys.has('KeyW')) move.add(fwd);
-      if (keys.has('KeyS')) move.sub(fwd);
-      if (keys.has('KeyD')) move.add(right);
-      if (keys.has('KeyA')) move.sub(right);
-      if (move.lengthSq() > 0) {
-        move.normalize();
-        const speed = keys.has('ShiftLeft') ? 4.4 : 2.95;
-        const nx = player.pos.x + move.x * speed * dt;
-        const nz = player.pos.z + move.z * speed * dt;
-        const floorY = resolveFloorY(nx, player.pos.y - player.height, nz);
-        const ny = floorY + player.height;
-        if (!collidesAt(nx, ny, player.pos.z)) player.pos.x = nx;
-        if (!collidesAt(player.pos.x, ny, nz)) player.pos.z = nz;
-        const targetFeet = resolveFloorY(player.pos.x, player.pos.y - player.height, player.pos.z);
-        player.pos.y = THREE.MathUtils.lerp(player.pos.y, targetFeet + player.height, Math.min(1, dt * 12));
+    if (mode === STATE.LOBBY || mode === STATE.LOADING) {
+      lobbyAngle += dt * 0.16;
+      camera.position.set(-2.9 + Math.sin(lobbyAngle) * 1.1, world.YB + 1.48, 0.2 + Math.cos(lobbyAngle) * 0.75);
+      camera.lookAt(5.8, world.YB + 1.32, 0.80);
+    } else if (mode === STATE.PLAY) {
+      if (toastTimer > 0) {
+        toastTimer -= dt;
+        if (toastTimer <= 0) elToast.classList.add('hidden');
+      }
 
-        player.stepTimer -= dt;
-        if (player.stepTimer <= 0) {
-          audio.playStep(player.pos.y < -1.0);
-          player.stepTimer = keys.has('ShiftLeft') ? 0.32 : 0.48;
-          if (keys.has('ShiftLeft')) alertGranny(player.pos, 4.5);
+      if (!player.hiding) {
+        const fwd = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+        const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+        const move = new THREE.Vector3();
+        if (keys.has('KeyW')) move.add(fwd);
+        if (keys.has('KeyS')) move.sub(fwd);
+        if (keys.has('KeyD')) move.add(right);
+        if (keys.has('KeyA')) move.sub(right);
+        if (move.lengthSq() > 0) {
+          move.normalize();
+          const speed = keys.has('ShiftLeft') ? 4.3 : 2.9;
+          const step = speed * dt;
+          if (canMove(player.pos, move, step)) {
+            player.pos.x += move.x * step;
+            player.pos.z += move.z * step;
+          }
+          const fy = sampleFloorY(player.pos.x, player.pos.y - player.height, player.pos.z);
+          player.pos.y = THREE.MathUtils.lerp(player.pos.y, fy + player.height, Math.min(1, dt * 14));
+
+          player.stepTimer -= dt;
+          if (player.stepTimer <= 0) {
+            audio.playStep(player.pos.y < 0.0);
+            player.stepTimer = keys.has('ShiftLeft') ? 0.32 : 0.48;
+            if (keys.has('ShiftLeft')) alertGranny(player.pos, 4.5);
+          }
         }
       }
-    }
 
-    camera.position.copy(player.pos);
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = player.yaw;
-    camera.rotation.x = player.pitch;
+      camera.position.copy(player.pos);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
 
-    // Location badge
-    if (player.pos.y < -1.5) elLoc.textContent = player.pos.x > 6.6 ? 'COAL MINE TUNNEL' : 'B1 — COAL MINE & STORAGE';
-    else if (player.pos.y > 2.0) elLoc.textContent = player.pos.x < -1.5 ? '2F — 20-LOCKER SAFE ROOM' : '2F — START BEDROOM';
-    else elLoc.textContent = '1F — MAIN HALL';
+      if (player.pos.y < 0.1) elLoc.textContent = player.pos.x > 6.4 ? 'COAL MINE TUNNEL' : 'B1 — COAL MINE & STORAGE';
+      else if (player.pos.y > 3.2) elLoc.textContent = player.pos.x < -1.5 ? '2F — 20-LOCKER SAFE ROOM' : '2F — UPPER HALL';
+      else elLoc.textContent = '1F — MAIN HALL';
 
-    // Context prompt (ONLY when aiming directly at an interactable)
-    const look = getLookTarget();
-    if (look && !player.hiding) {
-      elPrompt.textContent = look.label;
-      elPrompt.classList.remove('hidden');
-    } else {
-      elPrompt.classList.add('hidden');
-    }
-
-    // Granny AI
-    const dist = grannyAI.pos.distanceTo(player.pos);
-    const sameFloor = Math.abs(grannyAI.pos.y - (player.pos.y - player.height)) < 1.8;
-    const speedBase = difficulty === 'hard' ? 2.6 : difficulty === 'easy' ? 1.55 : 2.05;
-    if (grannyAI.spotCooldown > 0) grannyAI.spotCooldown -= dt;
-
-    if (!player.hiding && sameFloor && dist < (headlampOn ? 8.2 : 4.2)) {
-      if (!grannyAI.chasing && grannyAI.spotCooldown <= 0) {
-        audio.playSpotSting();
-        grannyAI.spotCooldown = 4.0;
+      const look = getLookTarget();
+      if (look && !player.hiding) {
+        elPrompt.textContent = look.label;
+        elPrompt.classList.remove('hidden');
+      } else {
+        elPrompt.classList.add('hidden');
       }
-      grannyAI.chasing = true;
-      grannyAI.alertPos = player.pos.clone();
-      grannyAI.alertTimer = 5.0;
-    } else if (grannyAI.alertTimer > 0) {
-      grannyAI.alertTimer -= dt;
-      if (grannyAI.alertTimer <= 0) {
-        grannyAI.chasing = false;
-        grannyAI.alertPos = null;
+
+      // Granny AI
+      const dist = grannyAI.pos.distanceTo(player.pos);
+      const sameFloor = Math.abs(grannyAI.pos.y - (player.pos.y - player.height)) < 2.0;
+      const speedBase = difficulty === 'hard' ? 2.5 : difficulty === 'easy' ? 1.5 : 2.0;
+      if (grannyAI.spotCooldown > 0) grannyAI.spotCooldown -= dt;
+
+      if (!player.hiding && sameFloor && dist < (headlampOn ? 8.5 : 4.2)) {
+        if (!grannyAI.chasing && grannyAI.spotCooldown <= 0) {
+          audio.playSpotSting();
+          grannyAI.spotCooldown = 4.0;
+        }
+        grannyAI.chasing = true;
+        grannyAI.alertPos = player.pos.clone();
+        grannyAI.alertTimer = 5.0;
+      } else if (grannyAI.alertTimer > 0) {
+        grannyAI.alertTimer -= dt;
+        if (grannyAI.alertTimer <= 0) {
+          grannyAI.chasing = false;
+          grannyAI.alertPos = null;
+        }
       }
-    }
 
-    let targetPt = world.waypoints[grannyAI.wpIndex];
-    if (grannyAI.alertPos) targetPt = grannyAI.alertPos;
-    const dir = new THREE.Vector3().subVectors(targetPt, grannyAI.pos);
-    if (dir.length() > 0.6) {
-      dir.normalize();
-      const spd = grannyAI.chasing ? speedBase * 1.25 : speedBase * 0.72;
-      grannyAI.pos.addScaledVector(dir, spd * dt);
-      world.granny.position.copy(grannyAI.pos);
-      world.granny.rotation.y = Math.atan2(dir.x, dir.z);
-      world.batPivot.rotation.x = Math.sin(t * 2.5) * 0.25;
-    } else if (!grannyAI.chasing) {
-      grannyAI.wpIndex = (grannyAI.wpIndex + 1) % world.waypoints.length;
-    }
+      const targetPt = grannyAI.alertPos || world.waypoints[grannyAI.wpIndex];
+      const dir = new THREE.Vector3().subVectors(targetPt, grannyAI.pos);
+      if (dir.length() > 0.6) {
+        dir.normalize();
+        const spd = grannyAI.chasing ? speedBase * 1.25 : speedBase * 0.7;
+        grannyAI.pos.addScaledVector(dir, spd * dt);
+        world.granny.position.copy(grannyAI.pos);
+        world.granny.rotation.y = Math.atan2(dir.x, dir.z);
+      } else if (!grannyAI.chasing) {
+        grannyAI.wpIndex = (grannyAI.wpIndex + 1) % world.waypoints.length;
+      }
 
-    if (!player.hiding && sameFloor && dist < 1.25) {
-      handleCaught();
+      if (!player.hiding && sameFloor && dist < 1.25) handleCaught();
     }
   }
 
@@ -587,4 +531,23 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// Boot & load all 6 REAL .glb assets!
+elPlayBtn.disabled = true;
+elPlayBtn.style.opacity = '0.5';
 animate();
+
+buildWorld(scene, (pct, msg) => {
+  if (elLoadBar) elLoadBar.style.width = `${pct}%`;
+  if (elLoadText) elLoadText.textContent = msg;
+})
+  .then((w) => {
+    world = w;
+    if (elLoadWrap) elLoadWrap.classList.add('hidden');
+    elPlayBtn.disabled = false;
+    elPlayBtn.style.opacity = '1';
+    mode = STATE.LOBBY;
+  })
+  .catch((err) => {
+    console.error('GLB load failed:', err);
+    if (elLoadText) elLoadText.textContent = `Load error: ${err.message}`;
+  });
