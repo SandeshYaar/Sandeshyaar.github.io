@@ -4,170 +4,562 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vibe coded Granny - The Fan Made game</title>
-  <meta name="description" content="Play Vibe coded Granny - The Fan Made game directly in your browser with zero download. Explore the haunted farmhouse, 20-locker Safe Room, and unified Coal Mine basement." />
+  <meta name="description" content="Download Vibe coded Granny - The Fan Made game for Windows. A free, unofficial 3D survival horror escape game built in Unreal Engine 4.26 featuring a Coal Mine basement, 20-locker Safe Room, and 3 escape routes." />
+  <meta property="og:title" content="Vibe coded Granny - The Fan Made game" />
+  <meta property="og:description" content="Free Windows download — survive 5 nights, crack the 20-locker safe room, explore the underground coal mine, and escape." />
+  <meta property="og:image" content="https://sandeshyaar.github.io/vibe-coded-granny/assets/coal-mine-hall.png" />
+  <meta property="og:type" content="website" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #080708;
+      --surface: #121012;
+      --surface-2: #1a1516;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-red: rgba(180, 32, 36, 0.45);
+      --text: #f1ece8;
+      --muted: #a69d96;
+      --blood: #c9252b;
+      --blood-glow: rgba(201, 37, 43, 0.35);
+      --amber: #e29642;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: min(1120px, 92%);
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: rgba(8, 7, 8, 0.82);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 1rem;
+    }
+
+    .brand {
+      font-family: 'Creepster', cursive;
+      font-size: 1.45rem;
+      letter-spacing: 0.04em;
+      color: #f8f3ef;
+      text-shadow: 0 2px 12px var(--blood-glow);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 1.5rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      min-height: 92vh;
+      display: flex;
+      align-items: center;
+      padding: 112px 0 72px;
+      background:
+        linear-gradient(180deg, rgba(8, 7, 8, 0.55) 0%, rgba(8, 7, 8, 0.72) 55%, var(--bg) 100%),
+        radial-gradient(circle at 60% 35%, rgba(226, 150, 66, 0.14), transparent 52%),
+        url('assets/coal-mine-hall.png') center/cover no-repeat;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.38rem 0.9rem;
+      border-radius: 999px;
+      background: rgba(201, 37, 43, 0.15);
+      border: 1px solid var(--border-red);
+      color: #ffb8b8;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 1.25rem;
+    }
+
+    .hero h1 {
+      font-family: 'Creepster', cursive;
+      font-size: clamp(2.8rem, 7vw, 5.4rem);
+      line-height: 1.02;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      text-shadow: 0 6px 28px rgba(0, 0, 0, 0.9), 0 3px 16px rgba(175, 22, 26, 0.55);
+      max-width: 14ch;
+      margin-bottom: 1rem;
+    }
+
+    .hero-sub {
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      color: #d8cfc8;
+      max-width: 58ch;
+      margin-bottom: 2rem;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      padding: 0.95rem 1.9rem;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #d1282e 0%, #8f1419 100%);
+      color: #fff;
+      font-weight: 700;
+      font-size: 1rem;
+      border: 1px solid rgba(255, 160, 160, 0.25);
+      box-shadow: 0 12px 30px rgba(180, 24, 30, 0.35);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px rgba(201, 37, 43, 0.5);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.95rem 1.6rem;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.98rem;
+      transition: background 0.18s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .meta-strip strong {
+      color: #f3eae2;
+    }
+
+    /* Sections */
+    section {
+      padding: 72px 0;
+    }
+
+    .section-title {
+      font-family: 'Creepster', cursive;
+      font-size: clamp(2rem, 4vw, 2.9rem);
+      letter-spacing: 0.04em;
+      color: #fff;
+      text-shadow: 0 3px 16px rgba(165, 20, 24, 0.35);
+      margin-bottom: 0.5rem;
+    }
+
+    .section-lead {
+      color: var(--muted);
+      max-width: 62ch;
+      margin-bottom: 2.25rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-red);
+      transform: translateY(-2px);
+    }
+
+    .card .tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      margin-bottom: 0.65rem;
+    }
+
+    .card h3 {
+      font-size: 1.15rem;
+      margin-bottom: 0.55rem;
+      color: #fff;
+    }
+
+    .card p {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.1rem;
+    }
+
+    .shot {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      aspect-ratio: 16 / 9;
+    }
+
+    .shot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+
+    .shot:hover img {
+      transform: scale(1.04);
+    }
+
+    .shot figcaption {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 0.85rem 1rem;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.88));
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #f3ece6;
+    }
+
+    /* Controls table */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .controls-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .controls-table tr {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .controls-table tr:last-child {
+      border-bottom: none;
+    }
+
+    .controls-table td {
+      padding: 0.8rem 0.4rem;
+      font-size: 0.94rem;
+    }
+
+    .key {
+      display: inline-block;
+      min-width: 110px;
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      background: #1f1a1b;
+      border: 1px solid var(--border-red);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.84rem;
+      text-align: center;
+      letter-spacing: 0.04em;
+    }
+
+    .steps {
+      list-style: none;
+      counter-reset: step;
+      display: grid;
+      gap: 0.9rem;
+    }
+
+    .steps li {
+      counter-increment: step;
+      display: flex;
+      gap: 0.85rem;
+      align-items: flex-start;
+      color: #d6cdc6;
+      font-size: 0.94rem;
+    }
+
+    .steps li::before {
+      content: counter(step);
+      flex: 0 0 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: rgba(201, 37, 43, 0.2);
+      border: 1px solid var(--border-red);
+      color: #ffb8b8;
+      font-weight: 700;
+      font-size: 0.82rem;
+      display: grid;
+      place-items: center;
+      margin-top: 2px;
+    }
+
+    /* Disclaimer */
+    .disclaimer {
+      border: 1px solid var(--border-red);
+      background: rgba(140, 22, 26, 0.12);
+      border-radius: 14px;
+      padding: 1.35rem 1.5rem;
+      color: #d8c8c8;
+      font-size: 0.9rem;
+    }
+
+    .disclaimer strong {
+      color: #ffd3d3;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 0 3rem;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    @media (max-width: 680px) {
+      .nav-links {
+        display: none;
+      }
+      .hero {
+        min-height: 82vh;
+        padding-top: 96px;
       }
     }
-  </script>
+  </style>
 </head>
 <body>
-  <canvas id="game-canvas"></canvas>
-  <div id="vignette"></div>
-  <div id="flash-overlay"></div>
-
-  <!-- =========================================================
-       STARTING LOBBY (live 3D Coal Mine camera orbit!)
-       ========================================================= -->
-  <div id="lobby">
-    <div class="lobby-top">
-      <span class="lobby-badge">Live Browser Build &bull; Instant Play</span>
-      <span>No Download Required</span>
+  <header>
+    <div class="container nav">
+      <a href="#top" class="brand">Vibe coded Granny</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#gallery">Screenshots</a>
+        <a href="#controls">Controls</a>
+        <a href="#download">Download</a>
+      </nav>
     </div>
+  </header>
 
-    <div class="lobby-main">
-      <h1 class="lobby-title">Vibe coded Granny - The Fan Made game</h1>
-      <p class="lobby-sub">
-        Survive 5 nights inside the haunted farmhouse. Crack the 20-locker Safe Room,
-        descend into the unified Coal Mine basement, stay quiet, and escape.
-      </p>
-
-      <div class="diff-row">
-        <span class="diff-label">Difficulty</span>
-        <button class="diff-btn" data-diff="easy">Easy</button>
-        <button class="diff-btn active" data-diff="normal">Normal</button>
-        <button class="diff-btn" data-diff="hard">Hard</button>
-      </div>
-
-      <div id="load-wrap" style="margin-bottom:1.1rem;max-width:340px;">
-        <div id="load-text" style="font-size:0.82rem;color:#d6ccc5;margin-bottom:0.35rem;">Loading real 3D game assets...</div>
-        <div style="height:6px;background:rgba(255,255,255,0.12);border-radius:99px;overflow:hidden;">
-          <div id="load-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#c9252b,#e29842);transition:width 0.2s ease;"></div>
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <span class="badge">Free Windows Build &bull; v1.0.0</span>
+        <h1>Vibe coded Granny - The Fan Made game</h1>
+        <p class="hero-sub">
+          An unofficial, free 3D survival horror escape game built in Unreal Engine 4.26.
+          Survive 5 nights inside a haunted farmhouse, descend into the unified Coal Mine basement,
+          crack the 20-locker Safe Room, and escape before she hears you.
+        </p>
+        <div class="cta-row">
+          <a class="btn-primary" href="https://github.com/SandeshYaar/Sandeshyaar.github.io/releases/download/v1.0.0/Vibe-Coded-Granny-Win64.zip" download>
+            Download for Windows (.zip)
+          </a>
+          <a class="btn-secondary" href="#gallery">View Screenshots</a>
+        </div>
+        <div class="meta-strip">
+          <span><strong>Platform:</strong> Windows 10 / 11 (64-bit)</span>
+          <span><strong>Size:</strong> ~771 MB</span>
+          <span><strong>Engine:</strong> Unreal Engine 4.26</span>
+          <span><strong>Price:</strong> 100% Free</span>
         </div>
       </div>
+    </section>
 
-      <div class="lobby-actions">
-        <button id="btn-play" class="btn-play">PLAY</button>
-        <button id="btn-lobby-controls" class="btn-ghost">Controls</button>
-        <a class="btn-ghost" href="https://github.com/SandeshYaar/Sandeshyaar.github.io/releases/download/v1.0.0/Vibe-Coded-Granny-Win64.zip" download>PC UE4 Version (.zip)</a>
-      </div>
-    </div>
-
-    <div class="lobby-footer">
-      <span>Unofficial free fan-made tribute &mdash; not affiliated with DVloper.</span>
-      <span>Use headphones &bull; Best on desktop Chrome / Edge</span>
-    </div>
-  </div>
-
-  <!-- =========================================================
-       ACTIVE GAMEPLAY HUD (clean, zero clutter)
-       ========================================================= -->
-  <div id="hud" class="hidden">
-    <div id="hud-location">2F &mdash; START BEDROOM</div>
-    <div class="night-indicator">
-      <div id="hud-night">NIGHT 1</div>
-      <div id="hud-sub">STAY QUIET</div>
-    </div>
-    <div id="reticle"></div>
-    <div id="hud-prompt" class="hidden"></div>
-    <div id="hud-toast" class="hidden"></div>
-    <div id="hud-hiding" class="hidden"><span>HIDING &mdash; [Q] EXIT</span></div>
-  </div>
-
-  <!-- =========================================================
-       PAUSE MENU (white blood-style Controls overlay)
-       ========================================================= -->
-  <div id="pause-modal" class="modal-backdrop hidden">
-    <div class="pause-layout">
-      <div class="pause-buttons">
-        <button id="btn-resume" class="pause-btn">Resume Game</button>
-        <button id="btn-restart" class="pause-btn">Restart Run</button>
-        <button id="btn-to-lobby" class="pause-btn danger">Main Lobby</button>
-      </div>
-      <div class="controls-blood-panel">
-        <div class="controls-blood-title">CONTROLS</div>
-        <div class="controls-blood-grid">
-          <div class="ckey">[WASD]</div><div>MOVE</div>
-          <div class="ckey">[SHIFT]</div><div>SPRINT (LOUD)</div>
-          <div class="ckey">[E]</div><div>PICK UP / INTERACT</div>
-          <div class="ckey">[G]</div><div>DROP ITEM</div>
-          <div class="ckey">[F]</div><div>HEADLAMP ON / OFF</div>
-          <div class="ckey">[Q]</div><div>HIDE / UNHIDE</div>
-          <div class="ckey">[CLICK]</div><div>SAFE KEYPAD UNLOCK</div>
-          <div class="ckey">[ESC]</div><div>PAUSE / RESUME</div>
+    <section id="features">
+      <div class="container">
+        <h2 class="section-title">What's Inside</h2>
+        <p class="section-lead">
+          Every room is built for stealth, sound-driven horror, and multi-step escape puzzles.
+        </p>
+        <div class="grid-3">
+          <article class="card">
+            <span class="tag">Exit 1 &bull; Tractor Shed</span>
+            <h3>Tractor Escape</h3>
+            <p>Find the Bolt Cutters, Crowbar, Wrench, Spark Plug, Car Battery, Diesel Jerrycan, and Tractor Key to smash out of the farm.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Exit 2 &bull; Coal Mine</span>
+            <h3>Underground Coal Mine Tunnel</h3>
+            <p>Descend straight into the unified B1 Coal Mine &amp; storage hall, grab tools, and push through the timber-braced mine tunnel to the exit grate.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Exit 3 &bull; Front Gate</span>
+            <h3>Main Door &amp; Substation</h3>
+            <p>Clear barricade planks, cut security wires, disable the high-voltage fence at the Power Substation, and unlock the Master Farm Gate.</p>
+          </article>
+          <article class="card">
+            <span class="tag">2F Puzzle Room</span>
+            <h3>20-Locker Safe Room</h3>
+            <p>20 numbered lockers with randomized 5-digit passwords every run. Hunt down scattered paper chits across the house — only 4 lockers hold loot.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Stealth &amp; AI</span>
+            <h3>Sound-Sensitive Horror</h3>
+            <p>Drop an item or make a loud noise and Granny comes hunting. Kill your headlamp with [F] and hide inside wardrobes or under beds.</p>
+          </article>
+          <article class="card">
+            <span class="tag">5-Day Loop</span>
+            <h3>Every Run Persists</h3>
+            <p>Unlocked locks, pried planks, and installed escape parts carry over across all 5 nights. You only lose what you are currently holding.</p>
+          </article>
         </div>
       </div>
-    </div>
-  </div>
+    </section>
 
-  <!-- =========================================================
-       SAFE ROOM CLICKABLE MOUSE DIAL PAD (* -> CLEAR, # -> ENTER)
-       ========================================================= -->
-  <div id="keypad-modal" class="modal-backdrop hidden">
-    <div class="keypad-shell">
-      <div class="keypad-header">
-        <span id="kp-title">LOCKER #01</span>
-        <span>5-DIGIT CODE</span>
-      </div>
-      <div id="kp-lcd" class="keypad-lcd">_____</div>
-      <div class="keypad-leds">
-        <span style="font-size:0.75rem;color:#999;">CLICK BUTTONS</span>
-        <div class="led-group">
-          <div id="kp-led-green" class="led green"></div>
-          <div id="kp-led-red" class="led red on"></div>
+    <section id="gallery">
+      <div class="container">
+        <h2 class="section-title">Inside the Coal Mine</h2>
+        <p class="section-lead">
+          In-engine previews from the rebuilt B1 Coal Mine &amp; inventory basement.
+        </p>
+        <div class="gallery-grid">
+          <figure class="shot">
+            <img src="assets/coal-mine-hall.png" alt="Unified Coal Mine basement hall with timber support beams, rails, and mine portal" loading="lazy" />
+            <figcaption>Unified Coal Mine &amp; Inventory Hall</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/coal-mine-tunnel.png" alt="Dark descending coal mine shaft tunnel with steel rails" loading="lazy" />
+            <figcaption>Descending Coal Mine Shaft</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/minecart.png" alt="Detailed wooden and iron coal minecart" loading="lazy" />
+            <figcaption>Coal Minecart &amp; Track</figcaption>
+          </figure>
         </div>
       </div>
-      <div class="keypad-grid">
-        <button class="kp-btn" data-key="1">1</button>
-        <button class="kp-btn" data-key="2">2</button>
-        <button class="kp-btn" data-key="3">3</button>
-        <button class="kp-btn" data-key="4">4</button>
-        <button class="kp-btn" data-key="5">5</button>
-        <button class="kp-btn" data-key="6">6</button>
-        <button class="kp-btn" data-key="7">7</button>
-        <button class="kp-btn" data-key="8">8</button>
-        <button class="kp-btn" data-key="9">9</button>
-        <button class="kp-btn kp-clear" data-key="CLEAR">CLEAR</button>
-        <button class="kp-btn" data-key="0">0</button>
-        <button class="kp-btn kp-enter" data-key="ENTER">ENTER</button>
+    </section>
+
+    <section id="controls">
+      <div class="container two-col">
+        <article class="card">
+          <span class="tag">Controls</span>
+          <h3>Gameplay Keybinds</h3>
+          <table class="controls-table" aria-label="Game controls">
+            <tr><td><span class="key">WASD</span></td><td>Move</td></tr>
+            <tr><td><span class="key">E</span></td><td>Pick Up / Interact</td></tr>
+            <tr><td><span class="key">G</span></td><td>Drop Held Item</td></tr>
+            <tr><td><span class="key">F</span></td><td>Headlamp On / Off</td></tr>
+            <tr><td><span class="key">Q</span></td><td>Hide / Unhide</td></tr>
+            <tr><td><span class="key">0-9 / ENTER</span></td><td>Safe Room Keypad Unlock</td></tr>
+            <tr><td><span class="key">ESC</span></td><td>Pause / Resume Game</td></tr>
+          </table>
+        </article>
+
+        <article class="card" id="download">
+          <span class="tag">How to Play</span>
+          <h3>Install &amp; Launch</h3>
+          <ol class="steps">
+            <li>Click <strong>Download for Windows (.zip)</strong> below to grab <code>Vibe-Coded-Granny-Win64.zip</code> from GitHub Releases.</li>
+            <li>Right-click the downloaded <code>.zip</code> file and select <strong>Extract All...</strong></li>
+            <li>Open the extracted <code>VibeCodedGranny</code> folder and double-click <code>The_Farm_Horror_Escape.exe</code>.</li>
+            <li>If Windows SmartScreen asks, click <strong>More info &rarr; Run anyway</strong> (unsigned indie build).</li>
+          </ol>
+          <div class="cta-row" style="margin-top: 1.5rem; margin-bottom: 0;">
+            <a class="btn-primary" href="https://github.com/SandeshYaar/Sandeshyaar.github.io/releases/download/v1.0.0/Vibe-Coded-Granny-Win64.zip" download>
+              Download v1.0.0 (~771 MB)
+            </a>
+          </div>
+        </article>
       </div>
-      <button id="kp-close" class="keypad-close">Close [ESC]</button>
-    </div>
-  </div>
+    </section>
 
-  <!-- =========================================================
-       PAPER CHIT READER
-       ========================================================= -->
-  <div id="chit-modal" class="modal-backdrop hidden">
-    <div class="chit-card">
-      <div class="chit-title">SAFE ROOM CHIT</div>
-      <div id="chit-locker" class="chit-locker">LOCKER #01</div>
-      <div id="chit-code" class="chit-code">00000</div>
-      <button id="chit-close" class="pause-btn">Close [E]</button>
-    </div>
-  </div>
-
-  <!-- =========================================================
-       END SCREEN (ESCAPED / GAME OVER)
-       ========================================================= -->
-  <div id="end-modal" class="modal-backdrop hidden">
-    <div class="end-card">
-      <h2 id="end-title">YOU ESCAPED!</h2>
-      <p id="end-desc">You escaped the haunted farmhouse.</p>
-      <div class="cta-row" style="justify-content:center;margin-bottom:0;">
-        <button id="btn-end-retry" class="btn-play" style="font-size:1.35rem;padding:0.75rem 2rem;">PLAY AGAIN</button>
-        <button id="btn-end-lobby" class="btn-ghost">Main Lobby</button>
+    <section style="padding-top: 0;">
+      <div class="container">
+        <div class="disclaimer">
+          <strong>Fan-Made Tribute Disclaimer:</strong>
+          <em>Vibe coded Granny - The Fan Made game</em> is a completely free, non-commercial, unofficial fan project created by Sandesh Agrawal.
+          It is not affiliated with, endorsed by, or sponsored by DVloper.
+        </div>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
-  <script type="module" src="js/game.js"></script>
+  <footer>
+    <div class="container footer-inner">
+      <span>&copy; 2026 Sandesh Agrawal &mdash; Unofficial Free Fan Project</span>
+      <a href="https://sandeshyaar.github.io/">Back to Portfolio</a>
+    </div>
+  </footer>
 </body>
 </html>
